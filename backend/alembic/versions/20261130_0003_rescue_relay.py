@@ -15,14 +15,19 @@ branch_labels = None
 depends_on = None
 
 DEMO_PROVIDER_ID = UUID("cd23e5e7-19f7-4c6a-8c8a-1826e4d01001")
+PRE_RELAY_DONATION_STATUS_CHECK = "status IN ('available', 'cancelled')"
+RELAY_DONATION_STATUS_CHECK = (
+    "status IN ('available', 'matched', 'partially_allocated', 'accepted', "
+    "'pickup_in_progress', 'delivered', 'cancelled')"
+)
 
 
 def upgrade() -> None:
     op.add_column("donations", sa.Column("allocation_cycle", sa.Integer(), nullable=False, server_default="0"))
-    op.create_check_constraint(
-        "ck_donations_status", "donations",
-        "status IN ('available', 'matched', 'partially_allocated', 'accepted', 'pickup_in_progress', 'delivered', 'cancelled')",
-    )
+    # Revision 0002 already created this named check with only the original
+    # statuses. Replace its definition to allow the Rescue Relay lifecycle.
+    op.drop_constraint("ck_donations_status", "donations", type_="check")
+    op.create_check_constraint("ck_donations_status", "donations", RELAY_DONATION_STATUS_CHECK)
     op.execute(sa.text(
         "UPDATE donations SET latitude = 13.0418, longitude = 80.2341 "
         "WHERE provider_id = :provider_id AND latitude IS NULL AND longitude IS NULL"
@@ -99,4 +104,5 @@ def downgrade() -> None:
     op.drop_table("recipients")
     op.execute("UPDATE donations SET status = 'available' WHERE status NOT IN ('available', 'cancelled')")
     op.drop_constraint("ck_donations_status", "donations", type_="check")
+    op.create_check_constraint("ck_donations_status", "donations", PRE_RELAY_DONATION_STATUS_CHECK)
     op.drop_column("donations", "allocation_cycle")

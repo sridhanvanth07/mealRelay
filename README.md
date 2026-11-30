@@ -17,9 +17,19 @@ This repository includes Modules 0–5 and the Module 6 integration and hackatho
 - Docker with the Compose plugin
 - A browser with Web Speech API speech recognition for voice entry; availability and language coverage vary by browser. Manual entry works without it.
 
+## Start the complete app with Docker
+
+With Docker and the Compose plugin installed, run this from the repository root:
+
+```powershell
+docker compose up --build
+```
+
+Open [http://localhost:3000](http://localhost:3000). Compose builds the production React app, serves it through Nginx, forwards `/api/` requests to FastAPI, and waits for PostgreSQL to become healthy before the backend starts. The backend applies all Alembic migrations automatically before serving requests. PostgreSQL data persists in the `mealrelay-postgres-data` volume. No `.env` file or third-party API key is needed for this local Docker setup; Compose supplies development-only defaults. Stop the services with `Ctrl+C`, then run `docker compose down` to remove the containers while keeping database data. To also remove persisted database data, run `docker compose down --volumes`.
+
 ## Environment setup
 
-Copy the root `.env.example` to `.env`, then change the local PostgreSQL password and keep it in sync with `DATABASE_URL`. `.env` is ignored by Git. Backend settings load this file; Vite reads it from the repository root.
+For the optional local development setup below, copy the root `.env.example` to `.env`, then change the local PostgreSQL password and keep it in sync with `DATABASE_URL`. `.env` is ignored by Git. Backend settings load this file; Vite reads it from the repository root. This file is not required for the Docker startup above.
 
 ```powershell
 Copy-Item .env.example .env
@@ -91,7 +101,7 @@ All endpoints use `/api/v1`. The provider and donation endpoints, request fields
 
 Create or edit a provider donation with pickup coordinates, then call `POST /api/v1/donations/{donation_id}/match` in Swagger to see ranked offers. Recipients can view their offers and accept or reject them. Unanswered offers expire and remaining meals are offered to other eligible recipients. The matching and reservation rules are described in [docs/database-schema.md](docs/database-schema.md).
 
-The API and demo provider/recipient/volunteer endpoints are not authenticated. Portal selectors are for product demonstration only. Replace the `HANDOVER_CODE_SECRET` placeholder in `.env.example` with a unique random value of at least 32 characters; the backend refuses to start with the placeholder. Handover codes are prototype workflow checks and are not food-safety certification. Volunteer and NGO notices use polling rather than push. Allocation timeout processing runs inside one backend process; use a shared scheduler before running multiple API instances.
+The API and demo provider/recipient/volunteer endpoints are not authenticated. Portal selectors are for product demonstration only. For local non-Docker development, replace the `HANDOVER_CODE_SECRET` placeholder in `.env.example` with a unique random value of at least 32 characters; the backend refuses to start with the placeholder. Docker Compose provides a development-only secret automatically. Handover codes are prototype workflow checks and are not food-safety certification. Volunteer and NGO notices use polling rather than push. Allocation timeout processing runs inside one backend process; use a shared scheduler before running multiple API instances.
 
 Admin endpoints are read-only but also unauthenticated in this prototype. Protect them with real role-based authentication before deployment. Impact definitions, including timestamp coverage for averages, are documented in [docs/api-contract.md](docs/api-contract.md).
 
